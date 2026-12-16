@@ -214,6 +214,159 @@ function createServer(env: Env, accessToken: string) {
 	);
 
 	server.registerTool(
+		'get_weight_logs',
+		{
+			description:
+				'Find user`s weight logs inside date range(end date is not inclusive) with offset and limit. Returns weight_kg and measured_at. Use this tool to find weight logs. Weight logs are ordered by measured_at descending. If no data is provided, the last 30 weight logs are returned.',
+			annotations: {
+				readOnlyHint: true,
+				destructiveHint: false,
+				openWorldHint: false,
+			},
+			inputSchema: z.object({
+				limit: z.number().int().min(1).max(100).default(30),
+				offset: z.number().int().min(0).default(0),
+				start_date: z.iso.date().optional(),
+				end_date: z.iso.date().optional(),
+			}),
+		},
+		async ({ limit, offset, start_date, end_date }) => {
+			const supabase = getSupabase(env, accessToken);
+
+			let request = supabase
+				.from('weight_logs')
+				.select('weight_kg, measured_at')
+				.order('measured_at', { ascending: false })
+				.range(offset, offset + limit - 1);
+
+			if (start_date) {
+				request = request.gte('measured_at', start_date);
+			}
+
+			if (end_date) {
+				request = request.lt('measured_at', end_date);
+			}
+
+			const { data, error } = await request;
+
+			if (error) {
+				return {
+					isError: true,
+					content: [{ type: 'text', text: error.message }],
+				};
+			}
+
+			return { content: [{ type: 'text', text: JSON.stringify(data) }] };
+		},
+	);
+
+	server.registerTool(
+		'get_measurement_logs',
+		{
+			description:
+				'Find user`s measurement logs inside date range(end date is not inclusive) with offset and limit. Returns value_cm, measurement_type_id and measured_at. Use this tool to find measurement logs. Measurement logs are ordered by measured_at descending. If no data is provided, the last 30 measurement logs are returned.',
+			annotations: {
+				readOnlyHint: true,
+				destructiveHint: false,
+				openWorldHint: false,
+			},
+			inputSchema: z.object({
+				limit: z.number().int().min(1).max(100).default(30),
+				offset: z.number().int().min(0).default(0),
+				start_date: z.iso.date().optional(),
+				end_date: z.iso.date().optional(),
+			}),
+		},
+		async ({ limit, offset, start_date, end_date }) => {
+			const supabase = getSupabase(env, accessToken);
+
+			let request = supabase
+				.from('measurement_logs')
+				.select('value_cm, measurement_type_id, measured_at')
+				.order('measured_at', { ascending: false })
+				.range(offset, offset + limit - 1);
+
+			if (start_date) {
+				request = request.gte('measured_at', start_date);
+			}
+
+			if (end_date) {
+				request = request.lt('measured_at', end_date);
+			}
+
+			const { data, error } = await request;
+
+			if (error) {
+				return {
+					isError: true,
+					content: [{ type: 'text', text: error.message }],
+				};
+			}
+
+			return { content: [{ type: 'text', text: JSON.stringify(data) }] };
+		},
+	);
+
+	server.registerTool(
+		'get_measurement_types',
+		{
+			description:
+				'Find measurement types. Returns measurement type IDs, names and is_active(tells you if type is archived or active, all logs are still available for this type). Use this tool to retrieve available measurement types before analyzing measurement logs.',
+			annotations: {
+				readOnlyHint: true,
+				destructiveHint: false,
+				openWorldHint: false,
+			},
+		},
+		async () => {
+			const supabase = getSupabase(env, accessToken);
+
+			const { data, error } = await supabase.from('measurement_types').select('id, name, is_active');
+
+			if (error) {
+				return {
+					isError: true,
+					content: [{ type: 'text', text: error.message }],
+				};
+			}
+
+			return { content: [{ type: 'text', text: JSON.stringify(data) }] };
+		},
+	);
+
+	server.registerTool(
+		'get_user_preferences',
+		{
+			description:
+				'Find user preferences. Returns user`s name, date_of_birth, preferred_weight_unit, preferred_workout_unit, preferred_measurement_unit, first_day_of_week, weight_checkin_frequency, measurements_checkin_frequency. Use this tool to retrieve user`s preferences.',
+			annotations: {
+				readOnlyHint: true,
+				destructiveHint: false,
+				openWorldHint: false,
+			},
+		},
+		async () => {
+			const supabase = getSupabase(env, accessToken);
+
+			const { data, error } = await supabase
+				.from('profiles')
+				.select(
+					'name, date_of_birth, preferred_weight_unit, preferred_workout_unit, preferred_measurement_unit, first_day_of_week, weight_checkin_frequency, measurements_checkin_frequency',
+				)
+				.single();
+
+			if (error) {
+				return {
+					isError: true,
+					content: [{ type: 'text', text: error.message }],
+				};
+			}
+
+			return { content: [{ type: 'text', text: JSON.stringify(data) }] };
+		},
+	);
+
+	server.registerTool(
 		'create_routine',
 		{
 			description:
